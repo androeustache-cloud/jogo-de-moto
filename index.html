@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Jogo de Moto</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      font-family: Arial, sans-serif;
+      color: white;
+      overflow: hidden;
+    }
+    h1 {
+      margin-bottom: 10px;
+      font-size: 28px;
+      color: #00e5ff;
+      text-shadow: 0 0 10px #00e5ff;
+    }
+    #info {
+      margin-bottom: 8px;
+      font-size: 18px;
+    }
+    canvas {
+      background: #1a1a1a;
+      border: 4px solid #00e5ff;
+      border-radius: 8px;
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.3);
+    }
+    #mensagem {
+      margin-top: 12px;
+      font-size: 16px;
+      color: #aaa;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>Jogo de Moto</h1>
+  <div id="info">Pontos: <span id="pontos">0</span></div>
+  <canvas id="jogo" width="400" height="600"></canvas>
+  <div id="mensagem">Use ← → ou A D para mover | Evite os obstáculos!</div>
+
+  <script>
+    const canvas = document.getElementById('jogo');
+    const ctx = canvas.getContext('2d');
+    const pontosEl = document.getElementById('pontos');
+
+    // Configurações
+    const LARGURA = 400;
+    const ALTURA = 600;
+    const LARGURA_PISTA = 280;
+    const MARGEM = (LARGURA - LARGURA_PISTA) / 2;
+
+    // Jogador (moto)
+    const moto = {
+      x: LARGURA / 2 - 20,
+      y: ALTURA - 100,
+      largura: 40,
+      altura: 60,
+      velocidade: 6
+    };
+
+    // Estado do jogo
+    let obstaculos = [];
+    let linhasPista = [];
+    let pontos = 0;
+    let velocidadeJogo = 4;
+    let gameOver = false;
+    let teclas = {};
+    let ultimoObstaculo = 0;
+    let tempo = 0;
+
+    // Inicializa linhas da pista
+    for (let i = 0; i < 12; i++) {
+      linhasPista.push({ y: i * 60 });
+    }
+
+    // Controles
+    document.addEventListener('keydown', e => {
+      teclas[e.key.toLowerCase()] = true;
+      if (gameOver && (e.key === ' ' || e.key === 'Enter')) {
+        reiniciar();
+      }
+    });
+    document.addEventListener('keyup', e => {
+      teclas[e.key.toLowerCase()] = false;
+    });
+
+    function reiniciar() {
+      moto.x = LARGURA / 2 - 20;
+      obstaculos = [];
+      pontos = 0;
+      velocidadeJogo = 4;
+      gameOver = false;
+      tempo = 0;
+      ultimoObstaculo = 0;
+      pontosEl.textContent = '0';
+      document.getElementById('mensagem').textContent = 'Use ← → ou A D para mover | Evite os obstáculos!';
+    }
+
+    function criarObstaculo() {
+      const larguraObs = 45 + Math.random() * 30;
+      const x = MARGEM + 10 + Math.random() * (LARGURA_PISTA - larguraObs - 20);
+      obstaculos.push({
+        x: x,
+        y: -60,
+        largura: larguraObs,
+        altura: 50,
+        tipo: Math.random() > 0.5 ? 'carro' : 'barra'
+      });
+    }
+
+    function atualizar() {
+      if (gameOver) return;
+
+      tempo++;
+      pontos = Math.floor(tempo / 5);
+      pontosEl.textContent = pontos;
+
+      // Aumenta velocidade gradualmente
+      if (tempo % 300 === 0) {
+        velocidadeJogo += 0.4;
+      }
+
+      // Movimento da moto
+      if ((teclas['arrowleft'] || teclas['a']) && moto.x > MARGEM + 5) {
+        moto.x -= moto.velocidade;
+      }
+      if ((teclas['arrowright'] || teclas['d']) && moto.x + moto.largura < LARGURA - MARGEM - 5) {
+        moto.x += moto.velocidade;
+      }
+
+      // Linhas da pista
+      linhasPista.forEach(linha => {
+        linha.y += velocidadeJogo;
+        if (linha.y > ALTURA) linha.y = -40;
+      });
+
+      // Obstáculos
+      if (tempo - ultimoObstaculo > 80 - Math.min(velocidadeJogo * 5, 40)) {
+        criarObstaculo();
+        ultimoObstaculo = tempo;
+      }
+
+      for (let i = obstaculos.length - 1; i >= 0; i--) {
+        const obs = obstaculos[i];
+        obs.y += velocidadeJogo + 1;
+
+        // Colisão
+        if (
+          moto.x < obs.x + obs.largura &&
+          moto.x + moto.largura > obs.x &&
+          moto.y < obs.y + obs.altura &&
+          moto.y + moto.altura > obs.y
+        ) {
+          gameOver = true;
+          document.getElementById('mensagem').innerHTML = 
+            `<strong style="color:#ff4444">GAME OVER!</strong> Pontos: ${pontos}<br>Pressione ESPAÇO para jogar de novo`;
+        }
+
+        if (obs.y > ALTURA) {
+          obstaculos.splice(i, 1);
+        }
+      }
+    }
+
+    function desenharMoto() {
+      const x = moto.x;
+      const y = moto.y;
+
+      // Corpo da moto
+      ctx.fillStyle = '#00e5ff';
+      ctx.fillRect(x + 8, y + 15, 24, 30);
+
+      // Guidão
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x + 2, y + 10, 36, 6);
+
+      // Roda dianteira
+      ctx.fillStyle = '#333';
+      ctx.beginPath();
+      ctx.arc(x + 20, y + 12, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#00e5ff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Roda traseira
+      ctx.fillStyle = '#333';
+      ctx.beginPath();
+      ctx.arc(x + 20, y + 52, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#00e5ff';
+      ctx.stroke();
+
+      // Farol
+      ctx.fillStyle = '#ffff00';
+      ctx.beginPath();
+      ctx.arc(x + 20, y + 5, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function desenhar() {
+      // Fundo
+      ctx.fillStyle = '#111';
+      ctx.fillRect(0, 0, LARGURA, ALTURA);
+
+      // Grama / laterais
+      ctx.fillStyle = '#1b5e20';
+      ctx.fillRect(0, 0, MARGEM, ALTURA);
+      ctx.fillRect(LARGURA - MARGEM, 0, MARGEM, ALTURA);
+
+      // Pista
+      ctx.fillStyle = '#333';
+      ctx.fillRect(MARGEM, 0, LARGURA_PISTA, ALTURA);
+
+      // Bordas da pista
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(MARGEM, 0, 6, ALTURA);
+      ctx.fillRect(LARGURA - MARGEM - 6, 0, 6, ALTURA);
+
+      // Linhas centrais
+      ctx.fillStyle = '#ffff00';
+      linhasPista.forEach(linha => {
+        ctx.fillRect(LARGURA / 2 - 4, linha.y, 8, 30);
+      });
+
+      // Obstáculos
+      obstaculos.forEach(obs => {
+        if (obs.tipo === 'carro') {
+          ctx.fillStyle = '#e53935';
+          ctx.fillRect(obs.x, obs.y, obs.largura, obs.altura);
+          // Janela
+          ctx.fillStyle = '#90caf9';
+          ctx.fillRect(obs.x + 5, obs.y + 8, obs.largura - 10, 15);
+          // Faróis
+          ctx.fillStyle = '#ffeb3b';
+          ctx.fillRect(obs.x + 5, obs.y + obs.altura - 8, 10, 6);
+          ctx.fillRect(obs.x + obs.largura - 15, obs.y + obs.altura - 8, 10, 6);
+        } else {
+          // Barreira
+          ctx.fillStyle = '#ff9800';
+          ctx.fillRect(obs.x, obs.y, obs.largura, obs.altura);
+          ctx.fillStyle = '#000';
+          for (let i = 0; i < 3; i++) {
+            ctx.fillRect(obs.x + 8 + i * 15, obs.y + 10, 8, 30);
+          }
+        }
+      });
+
+      // Moto
+      desenharMoto();
+
+      // Tela de game over
+      if (gameOver) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.fillRect(0, 0, LARGURA, ALTURA);
+        ctx.fillStyle = '#ff4444';
+        ctx.font = 'bold 40px Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText('GAME OVER', LARGURA / 2, ALTURA / 2 - 20);
+        ctx.fillStyle = '#fff';
+        ctx.font = '20px Arial';
+        ctx.fillText(`Pontos: ${pontos}`, LARGURA / 2, ALTURA / 2 + 20);
+        ctx.font = '16px Arial';
+        ctx.fillText('Pressione ESPAÇO', LARGURA / 2, ALTURA / 2 + 55);
+      }
+    }
+
+    function loop() {
+      atualizar();
+      desenhar();
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
